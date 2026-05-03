@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import type { Database, Json } from "@/types/database.types"
+import {
+  sanitizeDisplayField,
+  sanitizeDisplayText,
+  sanitizeExternalUrl,
+  sanitizePositiveInteger,
+  sanitizeRating,
+  sanitizeSentimentLabel,
+} from "@/lib/comment-safety"
 import { filterRmpTagsForDisplay } from "@/lib/rmp-comment-tags"
 import { redis } from "@/lib/redis"
 import type {
@@ -64,25 +72,25 @@ async function getOrFetchComments(courseCode: string): Promise<CourseCommentsPay
   }
 
   const redditComments: RedditComment[] = (redditResult.data || []).map((row) => ({
-    text: String(row.text ?? ""),
-    course_code: String(row.course_code ?? ""),
-    professor_name: String(row.professor_name ?? ""),
-    source_url: String(row.source_url ?? ""),
-    tags: jsonStringArray(row.tags),
-    upvotes: Number(row.upvotes) || 0,
-    sentiment_label: String(row.sentiment_label ?? "neutral"),
+    text: sanitizeDisplayText(row.text),
+    course_code: sanitizeDisplayField(row.course_code),
+    professor_name: sanitizeDisplayField(row.professor_name),
+    source_url: sanitizeExternalUrl(row.source_url),
+    tags: jsonStringArray(row.tags).map((tag) => sanitizeDisplayField(tag)).filter(Boolean),
+    upvotes: sanitizePositiveInteger(row.upvotes),
+    sentiment_label: sanitizeSentimentLabel(row.sentiment_label),
     created_at: row.created_at ? String(row.created_at) : null,
   }))
 
   const rmpComments: RmpComment[] = (rmpResult.data || []).map((row) => ({
-    text: String(row.text ?? ""),
-    course_code: String(row.course_code ?? ""),
-    professor_name: String(row.professor_name ?? ""),
-    source_url: String(row.source_url ?? ""),
-    tags: filterRmpTagsForDisplay(jsonStringArray(row.tags)),
-    quality_rating: Number(row.quality_rating) || 0,
-    difficulty_rating: Number(row.difficulty_rating) || 0,
-    sentiment_label: String(row.sentiment_label ?? "neutral"),
+    text: sanitizeDisplayText(row.text),
+    course_code: sanitizeDisplayField(row.course_code),
+    professor_name: sanitizeDisplayField(row.professor_name),
+    source_url: sanitizeExternalUrl(row.source_url),
+    tags: filterRmpTagsForDisplay(jsonStringArray(row.tags).map((tag) => sanitizeDisplayField(tag))),
+    quality_rating: sanitizeRating(row.quality_rating),
+    difficulty_rating: sanitizeRating(row.difficulty_rating),
+    sentiment_label: sanitizeSentimentLabel(row.sentiment_label),
     created_at: row.created_at ? String(row.created_at) : null,
   }))
 

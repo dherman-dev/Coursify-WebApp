@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { getCommentsForCourse } from "@/lib/course-api";
@@ -18,13 +18,18 @@ export function CourseComments({ courseCode }: CourseCommentsProps) {
   const [loading, setLoading] = useState(true);
   const [redditCommentIndex, setRedditCommentIndex] = useState(0);
   const [rmpCommentIndex, setRmpCommentIndex] = useState(0);
+  const requestIdRef = useRef(0);
 
   useEffect(() => {
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
+
     async function fetchComments() {
       setLoading(true);
       try {
         const { redditComments: reddit, rmpComments: rmp, redditTotal: rTotal, rmpTotal: rmpT } =
           await getCommentsForCourse(courseCode, CAROUSEL_LIMIT);
+        if (requestIdRef.current !== requestId) return;
         setRedditComments(reddit);
         setRmpComments(rmp);
         setRedditCommentIndex(0);
@@ -32,12 +37,28 @@ export function CourseComments({ courseCode }: CourseCommentsProps) {
         setRedditTotal(rTotal);
         setRmpTotal(rmpT);
       } catch (err) {
+        if (requestIdRef.current !== requestId) return;
         console.error("Error fetching comments:", err);
+        setRedditComments([]);
+        setRmpComments([]);
+        setRedditTotal(0);
+        setRmpTotal(0);
       } finally {
-        setLoading(false);
+        if (requestIdRef.current === requestId) {
+          setLoading(false);
+        }
       }
     }
-    if (courseCode) fetchComments();
+
+    if (courseCode) {
+      fetchComments();
+    } else {
+      setRedditComments([]);
+      setRmpComments([]);
+      setRedditTotal(0);
+      setRmpTotal(0);
+      setLoading(false);
+    }
   }, [courseCode]);
 
   const nextRedditComment = () => setRedditCommentIndex((prev) => (prev + 1) % Math.max(redditComments.length, 1));

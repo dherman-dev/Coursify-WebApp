@@ -259,6 +259,62 @@ describe("course comments API route", () => {
     })
   })
 
+  it("sanitizes unsafe comment display fields before returning API payloads", async () => {
+    const commentsRoute = await loadCommentsRoute()
+    const calls: QueryCall[] = []
+    createClient.mockReturnValue(
+      createSupabase(
+        {
+          reddit: {
+            data: [
+              {
+                ...redditRows[0],
+                text: "  Useful\u0000 notes ",
+                source_url: "javascript:alert(1)",
+                upvotes: -10,
+                sentiment_label: "<script>alert(1)</script>",
+              },
+            ],
+            error: null,
+          },
+          ratemyprofessors: {
+            data: [
+              {
+                ...rmpRows[0],
+                source_url: "ftp://rmp.test/unsafe",
+                quality_rating: 9,
+                difficulty_rating: -3,
+                sentiment_label: "NEGATIVE",
+              },
+            ],
+            error: null,
+          },
+        },
+        calls,
+      ),
+    )
+
+    const response = await commentsRoute.GET(
+      request("/api/courses/cisc-124/comments?mode=preview&limit=5"),
+      params("cisc-124"),
+    )
+    const data = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(data.redditComments[0]).toMatchObject({
+      text: "Useful notes",
+      source_url: "",
+      upvotes: 0,
+      sentiment_label: "neutral",
+    })
+    expect(data.rmpComments[0]).toMatchObject({
+      source_url: "",
+      quality_rating: 5,
+      difficulty_rating: 0,
+      sentiment_label: "negative",
+    })
+  })
+
   it("returns empty successful shapes when comment sources are empty", async () => {
     const commentsRoute = await loadCommentsRoute()
     const calls: QueryCall[] = []
