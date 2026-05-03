@@ -85,9 +85,10 @@ export async function POST(request: NextRequest) {
     windowSeconds: 10 * 60,
   });
   if (!ipRateLimit.ok && ipRateLimit.reason === "dependency_failure") {
-    console.warn("[resend-verification] ip rate-limit unavailable, failing open");
+    console.warn("[resend-verification] ip rate-limit unavailable, failing closed");
+    return NextResponse.json({ error: "Rate limiting is temporarily unavailable." }, { status: 503 });
   }
-  if (!ipRateLimit.ok && ipRateLimit.reason !== "dependency_failure") {
+  if (!ipRateLimit.ok) {
     return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429 });
   }
 
@@ -98,9 +99,10 @@ export async function POST(request: NextRequest) {
     windowSeconds: 10 * 60,
   });
   if (!emailRateLimit.ok && emailRateLimit.reason === "dependency_failure") {
-    console.warn("[resend-verification] email rate-limit unavailable, failing open");
+    console.warn("[resend-verification] email rate-limit unavailable, failing closed");
+    return NextResponse.json({ error: "Rate limiting is temporarily unavailable." }, { status: 503 });
   }
-  if (!emailRateLimit.ok && emailRateLimit.reason !== "dependency_failure") {
+  if (!emailRateLimit.ok) {
     return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429 });
   }
 

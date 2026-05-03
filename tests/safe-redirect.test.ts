@@ -13,6 +13,8 @@ describe("auth redirect helpers", () => {
     expect(getSafeRedirectPath("https://evil.example", "/onboarding")).toBe("/onboarding")
     expect(getSafeRedirectPath("//evil.example/path", "/onboarding")).toBe("/onboarding")
     expect(getSafeRedirectPath("%2F%2Fevil.example/path", "/onboarding")).toBe("/onboarding")
+    expect(getSafeRedirectPath("%252F%252Fevil.example/path", "/onboarding")).toBe("/onboarding")
+    expect(getSafeRedirectPath("/\\evil.example", "/onboarding")).toBe("/onboarding")
     expect(getSafeRedirectPath(`/${"a".repeat(2049)}`, "/onboarding")).toBe("/onboarding")
   })
 

@@ -7,15 +7,22 @@ export function getSafeRedirectPath(
 ): string {
   if (!raw || typeof raw !== "string") return fallback;
   const trimmed = raw.trim();
+  if (trimmed.length > 2048) return fallback;
   if (!trimmed.startsWith("/")) return fallback;
   if (trimmed.startsWith("//")) return fallback;
+  if (trimmed.includes("\\")) return fallback;
   try {
-    const decoded = decodeURIComponent(trimmed);
+    let decoded = trimmed;
+    for (let i = 0; i < 3; i += 1) {
+      const next = decodeURIComponent(decoded);
+      if (next === decoded) break;
+      decoded = next;
+    }
     if (!decoded.startsWith("/") || decoded.startsWith("//")) return fallback;
+    if (decoded.includes("\\")) return fallback;
   } catch {
     return fallback;
   }
-  if (trimmed.length > 2048) return fallback;
   return trimmed;
 }
 

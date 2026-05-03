@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { User, Session } from "@supabase/supabase-js";
 
@@ -21,11 +21,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const initRequestId = useRef(0);
   const supabase = getSupabaseClient();
 
   useEffect(() => {
-    const loadingTimeoutId = setTimeout(() => {
+    let isMounted = true;
+    const requestId = initRequestId.current + 1;
+    initRequestId.current = requestId;
+
+    const applySession = (nextSession: Session | null) => {
+      if (!isMounted || initRequestId.current !== requestId) return;
+      setSession(nextSession);
+      setUser(nextSession?.user ?? null);
       setIsLoading(false);
+    };
+
+    const loadingTimeoutId = setTimeout(() => {
+      if (isMounted && initRequestId.current === requestId) {
+        setIsLoading(false);
+      }
     }, 8000);
 
     const setData = async () => {
@@ -36,28 +50,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } = await supabase.auth.getSession();
         if (error) {
           console.error(error);
-          setIsLoading(false);
+          if (isMounted && initRequestId.current === requestId) {
+            setIsLoading(false);
+          }
           return;
         }
 
-        setSession(session);
-        setUser(session?.user ?? null);
-        setIsLoading(false);
+        applySession(session);
       } catch (error) {
         console.error(error);
-        setIsLoading(false);
+        if (isMounted && initRequestId.current === requestId) {
+          setIsLoading(false);
+        }
       }
     };
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setIsLoading(false);
+      applySession(session);
     });
 
     setData();
 
     return () => {
+      isMounted = false;
       subscription.unsubscribe();
       clearTimeout(loadingTimeoutId);
     };

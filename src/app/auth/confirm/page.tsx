@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import Link from "next/link";
+import { useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "@/components/ui/use-toast";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { getSafeRedirectPath } from "@/lib/auth/safe-redirect";
+
+const ALLOWED_CONFIRM_TYPES = new Set(["signup", "email_change"]);
 
 export default function ConfirmEmailPage() {
   const router = useRouter();
@@ -20,8 +21,10 @@ export default function ConfirmEmailPage() {
   );
 
   const [isVerifying, setIsVerifying] = useState(false);
+  const verifyInFlightRef = useRef(false);
 
   const verify = async () => {
+    if (verifyInFlightRef.current) return;
     if (!tokenHash) {
       toast({
         title: "Invalid link",
@@ -31,6 +34,16 @@ export default function ConfirmEmailPage() {
       return;
     }
 
+    if (!ALLOWED_CONFIRM_TYPES.has(type)) {
+      toast({
+        title: "Invalid link",
+        description: "This verification link type is not supported.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    verifyInFlightRef.current = true;
     setIsVerifying(true);
     try {
       const { error } = await supabase.auth.verifyOtp({
@@ -62,6 +75,7 @@ export default function ConfirmEmailPage() {
         variant: "destructive",
       });
     } finally {
+      verifyInFlightRef.current = false;
       setIsVerifying(false);
     }
   };
