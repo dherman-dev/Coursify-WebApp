@@ -1,4 +1,5 @@
 export {
+  buildCourseTextSearchFilter,
   parseCourseCommentsQuery,
   parseCourseListQuery,
 } from "@/lib/course-query-validation"

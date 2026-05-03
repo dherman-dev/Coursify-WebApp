@@ -16,6 +16,22 @@ function normalizeCourseSearchText(value: string): string {
   return value.replace(/[(),]/g, " ").replace(/\s+/g, " ").trim()
 }
 
+function escapePostgrestLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (match) => `\\${match}`)
+}
+
+export function buildCourseTextSearchFilter(search: string): string | null {
+  const normalized = normalizeCourseSearchText(search)
+  if (!normalized) return null
+
+  const pattern = `%${escapePostgrestLikePattern(normalized)}%`
+  return [
+    `course_code.ilike.${pattern}`,
+    `course_name.ilike.${pattern}`,
+    `course_description.ilike.${pattern}`,
+  ].join(",")
+}
+
 const boundedText = z.string().trim().max(120)
 const courseSearchText = z.string().max(240).transform(normalizeCourseSearchText).pipe(boundedText)
 const listItem = z.string().trim().min(1).max(80)

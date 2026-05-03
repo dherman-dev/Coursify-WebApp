@@ -4,7 +4,10 @@ import { createHash } from "crypto"
 import { computeDataAvailability } from "@/lib/course-availability"
 import type { Database, Tables } from "@/types/database.types"
 import { redis } from "@/lib/redis"
-import { parseCourseListQuery } from "@/lib/course-query-validation"
+import {
+  buildCourseTextSearchFilter,
+  parseCourseListQuery,
+} from "@/lib/course-query-validation"
 import { ZodError } from "zod"
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ""
@@ -59,11 +62,12 @@ export async function GET(request: NextRequest) {
       .from("courses_with_stats")
       .select("*", { count: "exact" })
 
-    // Text search
-    if (search) {
-      query = query.or(
-        `course_code.ilike.%${search}%,course_name.ilike.%${search}%`
-      )
+    // Text search: validated and escaped in one helper so PostgREST wildcards
+    // are treated as literal user input. Include descriptions to match the
+    // public catalog search box, not just code/name fields.
+    const textSearchFilter = buildCourseTextSearchFilter(search)
+    if (textSearchFilter) {
+      query = query.or(textSearchFilter)
     }
 
     // Department filter

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
+  buildCourseTextSearchFilter,
   normalizeCourseCodeFromPath,
   parseCourseCommentsQuery,
   parseCourseListQuery,
@@ -76,6 +77,21 @@ describe("course query validation", () => {
 
     expect(parsed.search).toBe("MATH 121 CISC")
     expect(parsed.search).not.toMatch(/[(),]/)
+  })
+
+  it("builds a description-aware search filter and escapes PostgREST wildcards", () => {
+    const parsed = parseCourseListQuery(new URLSearchParams({ search: "data_science 100%" }))
+    const filter = buildCourseTextSearchFilter(parsed.search)
+
+    expect(filter).toBe(
+      "course_code.ilike.%data\\_science 100\\%%," +
+        "course_name.ilike.%data\\_science 100\\%%," +
+        "course_description.ilike.%data\\_science 100\\%%",
+    )
+  })
+
+  it("returns no text-search filter for empty search after normalization", () => {
+    expect(buildCourseTextSearchFilter(" , ( ) ")).toBeNull()
   })
 
   it("rejects unsafe subject filters before course list .or filters are built", () => {

@@ -173,7 +173,9 @@ describe("courses API route", () => {
     })
     expect(listChain.calls).toContainEqual({
       method: "or",
-      args: ["course_code.ilike.%CISC 124%,course_name.ilike.%CISC 124%"],
+      args: [
+        "course_code.ilike.%CISC 124%,course_name.ilike.%CISC 124%,course_description.ilike.%CISC 124%",
+      ],
     })
     expect(listChain.calls).toContainEqual({
       method: "in",
